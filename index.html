@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<link rel="icon" href="data:,">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Samarqand viloyati geoportali</title>
+<meta name="claude:search" content="Samarqand viloyati bo‘yicha interaktiv web-xarita (geoportal): turizm, kadastr va urbanistika modullari. Foydalanuvchi qatlamlarni yoqadi, obyektlarni qidiradi, binolar va tumanlar haqida ma’lumot oladi, masofa va maydonni o‘lchaydi. OpenStreetMap va rasmiy statistika asosidagi chap panelli to‘liq ekranli xarita ilovasi.">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14202b);--ink:light-dark(#14202b,#e8eef3);--mut:light-dark(#5b6b78,#9fb0bd);--line:light-dark(#d9e1e7,#2b3a47);--pan:light-dark(#f4f7f9,#1b2935);--acc:#1f6fa8;--tq:#22a39a;--sand:#e8c873}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-columns:340px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100vh}
+header{grid-column:1/3;display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--acc);color:#fff;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:650;line-height:1.1}
+header small{opacity:.85;font-size:12px}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:6px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:40px}
+nav button[aria-pressed=true]{background:#fff;color:var(--acc)}
+aside{background:var(--pan);border-right:1px solid var(--line);overflow:auto;padding:12px 14px 30px}
+#map{position:relative}
+aside h2{font-size:15px;margin:16px 0 6px}
+aside h2:first-child{margin-top:4px}
+.lay label{display:flex;align-items:center;gap:8px;padding:5px 0;cursor:pointer}
+.lay input{width:18px;height:18px;accent-color:var(--acc)}
+.sw{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid rgba(0,0,0,.15)}
+.sw.c{border-radius:50%}
+.note{font-size:12.5px;color:var(--mut);margin:6px 0}
+#q{width:100%;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#res{list-style:none;margin:4px 0 0;padding:0;max-height:220px;overflow:auto}
+#res li{padding:7px 6px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+#res li:hover,#res li:focus{background:light-dark(#e6eef5,#22323f);outline:none}
+#res small{color:var(--mut)}
+select,.btn{font:inherit;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
+.btn{cursor:pointer;font-weight:600}
+.btn.p{background:var(--acc);color:#fff;border-color:var(--acc)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+ol.st{padding-left:20px;margin:6px 0;font-size:14px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px}
+.kv b{font-weight:600;text-align:right}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:6px;align-items:center;font-size:12.5px;margin:3px 0}
+.bar i{display:block;height:9px;background:var(--tq);border-radius:2px}
+.leg{z-index:3;position:absolute;right:10px;bottom:28px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;max-width:240px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.leg div{display:flex;gap:6px;align-items:center;margin:2px 0}
+#coord{z-index:3;position:absolute;left:10px;bottom:28px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;font-variant-numeric:tabular-nums}
+#meas[hidden]{display:none}#meas{z-index:3;position:absolute;left:10px;top:10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;max-width:calc(100% - 70px)}
+#load{z-index:3;position:absolute;inset:auto 0 0 0;height:3px;background:var(--tq);transform-origin:left;transform:scaleX(0);transition:transform .2s}
+.lbl{font:600 12px/1 system-ui,sans-serif;color:#14202b;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none;white-space:nowrap}
+.maplibregl-popup-content{font-size:13.5px;color:#14202b;max-width:260px}
+.maplibregl-popup-content h3{font-size:14px;margin:0 0 4px}
+.pane{display:none}.pane.on{display:block}
+@media(max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto 46vh minmax(0,1fr)}aside{grid-row:3;border-right:0;border-top:1px solid var(--line)}#map{grid-row:2}header h1{font-size:16px}.leg{display:none}}
+</style>
+<div id="app">
+<header>
+  <div><h1>Samarqand viloyati geoportali</h1><small>Turizm · Kadastr · Urbanistika — web-kartografik tizim</small></div>
+  <nav id="tabs">
+    <button data-m="tur" aria-pressed="true">Turizm</button>
+    <button data-m="kad" aria-pressed="false">Kadastr</button>
+    <button data-m="urb" aria-pressed="false">Urbanistika</button>
+  </nav>
+</header>
+<aside>
+  <h2>Qidiruv</h2>
+  <input id="q" type="search" placeholder="Obyekt, aholi punkti yoki tuman nomi" autocomplete="off" aria-label="Qidiruv">
+  <ul id="res"></ul>
+
+  <div class="pane on" id="p-tur">
+    <h2>Turistik qatlamlar</h2>
+    <div class="lay">
+      <label><input type="checkbox" data-l="meros" checked><span class="sw c" style="background:#b4462b"></span>Tarixiy-madaniy meros obyektlari</label>
+      <label><input type="checkbox" data-l="mehmonxona" checked><span class="sw c" style="background:#1f6fa8"></span>Mehmonxonalar va mehmon uylari</label>
+      <label><input type="checkbox" data-l="ovqatlanish"><span class="sw c" style="background:#e39a2d"></span>Ovqatlanish joylari</label>
+      <label><input type="checkbox" data-l="heat"><span class="sw" style="background:linear-gradient(90deg,#fde68a,#f97316,#9f1239)"></span>Turistik infratuzilma zichligi</label>
+    </div>
+    <h2>Optimal piyoda marshrut</h2>
+    <p class="note">Samarqand shahridagi 9 ta asosiy obyektni yo‘l va piyoda yo‘laklari tarmog‘i bo‘yicha eng qisqa yo‘l bilan aylanib chiqish (kommivoyajer masalasining aniq yechimi).</p>
+    <div class="row"><button class="btn p" id="rbtn">Marshrutni ko‘rsatish</button></div>
+    <div id="rinfo"></div>
+  </div>
+
+  <div class="pane" id="p-kad">
+    <h2>Kadastr qatlamlari</h2>
+    <div class="lay">
+      <label><input type="checkbox" data-l="bino" checked><span class="sw" style="background:#c2410c"></span>Binolar (13+ masshtabda)</label>
+      <label><input type="checkbox" data-l="yer" checked><span class="sw" style="background:#d9c9a3"></span>Yer foydalanish turlari</label>
+      <label><input type="checkbox" data-l="sifat"><span class="sw" style="background:#7c3aed"></span>Ma’lumotlar to‘liqligi (1000 kishiga binolar)</label>
+    </div>
+    <p class="note">Binoni bosing — maydoni (UTM 42N tizimida hisoblangan), qavatlar soni va turi chiqadi. Binolar OpenStreetMap ma’lumotlari bo‘lib, huquqiy kadastr ma’lumoti hisoblanmaydi.</p>
+    <h2>O‘lchash</h2>
+    <p class="note">Masofa va maydon Yer sferasi ustida (WGS 84 ga teng maydonli sfera) hisoblanadi, Web Mercator buzilishi kiritilmaydi.</p>
+    <div class="row"><button class="btn" id="mL">Masofa</button><button class="btn" id="mA">Maydon</button><button class="btn" id="mC">Tozalash</button></div>
+    <div id="kinfo"></div>
+  </div>
+
+  <div class="pane" id="p-urb">
+    <h2>Tumanlar ko‘rsatkichi</h2>
+    <select id="ind" aria-label="Ko‘rsatkich">
+      <option value="zich">Aholi zichligi, kishi/km²</option>
+      <option value="yz">Yo‘l tarmog‘i zichligi, km/km²</option>
+      <option value="markaz_med">Shahar/shaharchagacha masofa (mediana), km</option>
+      <option value="tib_gt5">Tibbiy muassasadan 5 km dan uzoq aholi punktlari, %</option>
+    </select>
+    <div id="bars"></div>
+    <h2>Ijtimoiy infratuzilma</h2>
+    <div class="lay">
+      <label><input type="checkbox" data-l="acc" checked><span class="sw c" style="background:#ef4444"></span>Aholi punktlari: eng yaqin tibbiy muassasagacha masofa</label>
+      <label><input type="checkbox" data-l="maktab"><span class="sw c" style="background:#2563eb"></span>Maktablar</label>
+      <label><input type="checkbox" data-l="tibbiy"><span class="sw c" style="background:#059669"></span>Shifoxona va poliklinikalar</label>
+    </div>
+    <p class="note">Masofalar yo‘l tarmog‘i bo‘yicha hisoblangan. OSM’da maktablarning taxminan 23 foizi xaritalangan, shuning uchun natijalar ma’lumotlar to‘liqligiga bog‘liq.</p>
+  </div>
+
+  <h2>Ma’lumot manbalari</h2>
+  <p class="note">OpenStreetMap (Geofabrik, 23.12.2026, ODbL 1.0); aholi soni — Samarqand viloyati statistika boshqarmasi, 01.01.2026. Tahlil: muallif hisobi.</p>
+</aside>
+<div id="map">
+  <div id="meas" hidden><span id="mtxt">Xaritada nuqtalarni bosing</span><button class="btn" id="mX">Tugatish</button></div>
+  <div id="coord"></div>
+  <div class="leg" id="leg"></div>
+  <div id="load"></div>
+</div>
+</div>
+<script src="lib/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
